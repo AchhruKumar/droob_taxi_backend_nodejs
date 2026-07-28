@@ -1,0 +1,2033 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Auth {
+  id                 BigInt         @id
+  countryCode        String?
+  phoneNumber        String?
+  email              String?        @unique
+  password           String?
+  isPhoneVerified    Boolean        @default(false)
+  isEmailVerified    Boolean        @default(false)
+  isBlocked          Boolean        @default(false)
+  isDeleted          Boolean        @default(false)
+  deletedAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  roleId             BigInt
+  walletsId          BigInt?
+  isSuspended        Boolean        @default(false)
+  isWalletBalanceLow Boolean        @default(false)
+  isVehicleUploaded  Boolean        @default(false)
+  isDocumentUploaded Boolean        @default(false)
+  isBankUploaded     Boolean        @default(false)
+  role               Roles          @relation(fields: [roleId], references: [id])
+  Wallets            Wallets?       @relation(fields: [walletsId], references: [id])
+  AuthToken          AuthToken?
+  profile            Profiles?
+  resturant          Resturant?
+  resturantData      resturantData?
+
+  @@unique([countryCode, phoneNumber, roleId])
+  @@unique([email, roleId])
+  @@index([countryCode, phoneNumber])
+  @@index([email])
+  @@index([roleId])
+  @@index([countryCode, phoneNumber, roleId, isBlocked])
+}
+
+model AuthToken {
+  id        Int      @id @default(autoincrement())
+  authId    BigInt   @unique
+  profileId BigInt
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  auth      Auth     @relation(fields: [authId], references: [id], onDelete: Cascade)
+  profile   Profiles @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model Roles {
+  id             BigInt            @id
+  name           String            @unique
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  Auth           Auth[]
+  RolePermission RolePermissions[]
+}
+
+model Permissions {
+  id             BigInt            @id
+  name           String            @unique
+  route          String            @unique
+  method         HttpMethod
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  RolePermission RolePermissions[]
+}
+
+model RolePermissions {
+  id           BigInt      @id
+  roleId       BigInt
+  permissionId BigInt
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  permission   Permissions @relation(fields: [permissionId], references: [id])
+  role         Roles       @relation(fields: [roleId], references: [id])
+
+  @@index([roleId])
+}
+
+model SavedAddresses {
+  id             BigInt   @id
+  userId         BigInt
+  title          String
+  address        String
+  latitude       Decimal
+  longitude      Decimal
+  type           String?  @default("home")
+  buildingNumber String? // Building number / Name
+  unitNumber     String? // Unit, apartment, or flat number
+  landmark       String? // Nearest landmark
+  notes          String? // Additional delivery/navigation notes
+  isPrimary      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  UpdatedAt      DateTime @updatedAt
+  user           Profiles @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Orders         Orders[]
+
+  @@index([userId])
+}
+
+model Profiles {
+  id                    BigInt         @id
+  authId                BigInt         @unique
+  firstName             String
+  lastName              String
+  profileImg            String?
+  roleName              String
+  rating                Decimal        @default(0.0)
+  totaTrips             BigInt         @default(0)
+  language              LanguageEnum   @default(en)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  dateOfBirth_gregorian String?
+  dateOfBirth_hijri     String?
+  isSaudiNational       Boolean        @default(false)
+  nationalId            String?
+  waslSubmission        Boolean        @default(false)
+  waslSubmissionError   String?
+  waslEligibility       WaslStatus?
+  waslRejectionReason   String?
+  waslEligibilityExpiry DateTime?
+  approvalStatus        ApprovalStatus @default(pending)
+  rejectionNote         String?
+  rejectionParts        String[]       @default([])
+
+  // Resturent Field
+  driverServices String[] @default([]) // taxi, food, both
+  currentMode    String   @default("taxi") // Active strategy string: "taxi" OR "food"
+  source         String?  @default("app") //  app, admin
+
+  nationality      String?
+  city             String?
+  Region           String?
+  national_address String?
+
+  AuthToken                        AuthToken[]
+  BankAccounts                     BankAccounts?
+  CouponRedemption                 CouponRedemption[]
+  Documents                        Documents[]
+  DriverDailyEarnings              DriverDailyEarnings[]
+  DriverSession                    DriverSession?
+  FCMToken                         FCMToken?
+  MarketingAnalytics               MarketingAnalytics[]
+  Orders_Orders_driverIdToProfiles Orders[]                 @relation("Orders_driverIdToProfiles")
+  Orders_Orders_userIdToProfiles   Orders[]                 @relation("Orders_userIdToProfiles")
+  auth                             Auth                     @relation(fields: [authId], references: [id], onDelete: Cascade)
+  RideChat                         RideChat[]
+  ride_payment                     RidePayments[]
+  driverRatings                    RideRatings[]            @relation("DriverRatings")
+  userRatings                      RideRatings[]            @relation("UserRatings")
+  rideDriver                       Rides[]                  @relation("rideDriver")
+  rideUser                         Rides[]                  @relation("rideUser")
+  SavedAddresses                   SavedAddresses[]
+  SupportMessages                  SupportMessages[]
+  managedTickets                   SupportTickets[]         @relation("managementProfile")
+  createdTickets                   SupportTickets[]         @relation("creatorProfile")
+  Vehicles                         Vehicles?
+  AdminWithdrawals                 WalletWithdrawals[]      @relation("AdminWithdrawals")
+  UserWithdrawals                  WalletWithdrawals[]      @relation("UserWithdrawals")
+  Wallets                          Wallets?
+  driverViolations                 driverViolations[]
+  Subscription                     userSubscription[]
+  TopUp                            userTopUp[]
+  vehicleApprovalHistories         VehicleApprovalHistory[]
+  paymentCardDetails               PaymentCardDetails[]
+  giftRides                        CaptainGiftPackage[]
+  ResturantReview                  ResturantReview[]
+  RestaurantTranaction             RestaurantTranaction[]
+}
+
+model cupons {
+  id                 BigInt          @id @default(autoincrement())
+  resturantId        BigInt
+  menuItemId         BigInt?
+  name               String?
+  code               String          @unique
+  description        String?
+  discountType       DiscountType    @default(percentage)
+  discountValue      Float           @default(0)
+  minOrderValue      Float           @default(0)
+  discountpercentage Float
+  usageLimit         Int?
+  usedCount          Int             @default(0)
+  isEnded            Boolean         @default(false)
+  startDate          DateTime
+  endDate            DateTime
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  restaurant         Resturant       @relation(fields: [resturantId], references: [id])
+  menu               RestaurantMenu? @relation(fields: [menuItemId], references: [id])
+}
+
+model driverViolations {
+  id        BigInt   @id @default(autoincrement())
+  driverId  BigInt
+  reason    String
+  createdAt DateTime @default(now())
+  driver    Profiles @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
+
+model FCMToken {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @unique
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      Profiles @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VehicleBrand {
+  id            BigInt                    @id @default(autoincrement())
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  translations  VehicleBrandTranslation[]
+  vehicleModels VehicleModel[]
+  Vehicles      Vehicles[]
+  rides         Rides[]
+}
+
+model VehicleBrandTranslation {
+  id           BigInt       @id @default(autoincrement())
+  brandId      BigInt
+  languageCode String
+  name         String
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  brand        VehicleBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, languageCode])
+}
+
+model VehicleCategory {
+  id           BigInt                       @id @default(autoincrement())
+  createdAt    DateTime                     @default(now())
+  updatedAt    DateTime                     @updatedAt
+  isActive     Boolean                      @default(true)
+  translations VehicleCategoryTranslation[]
+  vehicleTypes VehicleTypes[]
+}
+
+model VehicleCategoryTranslation {
+  id           BigInt          @id @default(autoincrement())
+  categoryId   BigInt
+  languageCode String
+  name         String
+  description  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  category     VehicleCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, languageCode])
+}
+
+model VehicleTypes {
+  id             BigInt                    @id @default(autoincrement())
+  for            String                    @default("car")
+  maxPassengers  Int                       @default(4)
+  isActive       Boolean                   @default(true)
+  categoryId     BigInt
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  rides          Rides[]
+  VehiclePricing VehiclePricing?
+  category       VehicleCategory           @relation(fields: [categoryId], references: [id])
+  translations   VehicleTypesTranslation[]
+  Vehicles       Vehicles[]
+}
+
+model VehicleTypesTranslation {
+  id            BigInt       @id @default(autoincrement())
+  vehicleTypeId BigInt
+  languageCode  String
+  name          String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @default(now())
+  vehicleType   VehicleTypes @relation(fields: [vehicleTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleTypeId, languageCode])
+}
+
+model VehicleColors {
+  id           BigInt                    @id @default(autoincrement())
+  code         String?
+  isActive     Boolean                   @default(true)
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  translations VehicleColorTranslation[]
+  Vehicles     Vehicles[]
+  rides        Rides[]
+}
+
+model VehicleColorTranslation {
+  id           BigInt        @id @default(autoincrement())
+  colorId      BigInt
+  languageCode String
+  name         String
+  color        VehicleColors @relation(fields: [colorId], references: [id], onDelete: Cascade)
+}
+
+model VehicleModel {
+  id           BigInt                    @id @default(autoincrement())
+  brandId      BigInt
+  code         String?
+  isActive     Boolean                   @default(true)
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  brand        VehicleBrand              @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  translations VehicleModelTranslation[]
+  Vehicles     Vehicles[]
+  rides        Rides[]
+}
+
+model VehicleModelTranslation {
+  id           BigInt       @id @default(autoincrement())
+  modelId      BigInt
+  languageCode String
+  name         String
+  model        VehicleModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+}
+
+model VehiclePricing {
+  id              BigInt       @id @default(autoincrement())
+  vehicleTypeId   BigInt       @unique
+  baseFare        Decimal
+  perUnitDistance Decimal
+  distanceUnit    DistanceUnit
+  perUnitTime     Decimal
+  timeUnit        TimeUnit
+  surgeMultiplier Decimal?
+  waitingCharge   Decimal
+  waitingUnit     String
+  currency        String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  minSurgeCharges Decimal      @default(0.0)
+  minimumFare     Decimal      @default(0.0)
+  perMinuteCharge Decimal      @default(0.0)
+  vehicleType     VehicleTypes @relation(fields: [vehicleTypeId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleTypeId])
+}
+
+model Attribute {
+  id                      BigInt                    @id @default(autoincrement())
+  nameEn                  String?                   @unique @db.VarChar(100)
+  nameAr                  String?                   @unique @db.VarChar(100)
+  createdBy               BigInt
+  createdAt               DateTime                  @default(now()) @map("created_at")
+  updatedAt               DateTime                  @updatedAt @map("updated_at")
+  RestaurantMenuAttribute RestaurantMenuAttribute[]
+
+  @@map("attributes")
+}
+
+model Vehicles {
+  id                       BigInt                   @id
+  driverId                 BigInt                   @unique
+  vehicleTypeId            BigInt
+  make                     BigInt
+  year                     Int?                     @default(0)
+  licensePlate             String                   @unique
+  drivingLicense           String                   @default("null")
+  maxRiders                Int                      @default(0)
+  isApproved               Boolean                  @default(false)
+  waslEligibility          WaslStatus               @default(pending)
+  waslRejectionReason      String?
+  waslEligibilityExpiry    DateTime?
+  approvalStatus           ApprovalStatus           @default(pending)
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  vehicleModelName         String?                  @default("null")
+  colorId                  BigInt?
+  modelId                  BigInt?
+  licensePlateLeft         String?                  @default("null")
+  licensePlateMiddle       String?                  @default("null")
+  licensePlateNumber       String?                  @default("null")
+  licensePlateRight        String?                  @default("null")
+  licensePlateType         String                   @default("1")
+  sequenceNumber           String?
+  ride                     Rides[]
+  color                    VehicleColors?           @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  driver                   Profiles                 @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  company                  VehicleBrand             @relation(fields: [make], references: [id], onDelete: Cascade)
+  model                    VehicleModel?            @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  vehicleType              VehicleTypes             @relation(fields: [vehicleTypeId], references: [id], onDelete: Cascade)
+  vehicleApprovalHistories VehicleApprovalHistory[]
+
+  @@index([driverId])
+  @@index([vehicleTypeId])
+}
+
+model VehicleApprovalHistory {
+  id             BigInt        @id @default(autoincrement())
+  driverId       BigInt
+  vehicleId      BigInt?
+  action         VehicleAction
+  performedBy    ActionActor
+  actorId        BigInt? // adminId OR driverId
+  reason         String?
+  affectedFields String[]      @default([])
+  snapshot       Json? // optional state snapshot
+  createdAt      DateTime      @default(now())
+
+  driver  Profiles  @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicle Vehicles? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([driverId])
+  @@index([vehicleId])
+  @@index([action])
+}
+
+model Documents {
+  id           BigInt          @id @default(autoincrement())
+  driverId     BigInt
+  documentType DocumentType
+  targetFor    DocumentTarget?
+  filekey      String
+  fileType     String
+  isApproved   Boolean         @default(false)
+  status       ApprovalStatus  @default(pending)
+  isActive     Boolean         @default(true) // ✅ ADD THIS
+  note         String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  driver       Profiles        @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([driverId])
+}
+
+model BankAccounts {
+  id                BigInt              @id
+  driverId          BigInt              @unique
+  bankName          String
+  accountNumber     String              @unique
+  bankCode          String?
+  swiftCode         String?
+  holderName        String
+  isPrimary         Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  driver            Profiles            @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  WalletWithdrawals WalletWithdrawals[]
+
+  @@index([driverId])
+}
+
+model Wallets {
+  id                 BigInt               @id
+  userId             BigInt               @unique
+  balance            Decimal              @default(0.00)
+  totalInflow        Decimal              @default(0.00)
+  totalOutflow       Decimal              @default(0.00)
+  currency           String               @default("SAR")
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  Auth               Auth[]
+  WalletTransactions WalletTransactions[]
+  WalletWithdrawals  WalletWithdrawals[]
+  userDriver         Profiles             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum ServiceType {
+  RIDE
+  FOOD
+}
+
+model WalletTransactions {
+  id              BigInt            @id @default(autoincrement())
+  walletId        BigInt
+  amount          Decimal
+  transactionType TransactionType
+  source          TransactionSource
+  paymentMethod   PaymentMethod?
+  transactionId   String?
+  rideId          BigInt?
+  orderId         BigInt?
+  serviceType     ServiceType?
+
+  status    TransactionStatus
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  ride      Rides?            @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  order     Orders?           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  wallet            Wallets            @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  WalletWithdrawals WalletWithdrawals?
+}
+
+model WalletWithdrawals {
+  id            BigInt                  @id @default(autoincrement())
+  walletId      BigInt
+  transactionId BigInt?                 @unique
+  amount        Decimal
+  status        walletTransactionStatus
+  bankAccountId BigInt
+  adminId       BigInt?
+  userId        BigInt?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  admin         Profiles?               @relation("AdminWithdrawals", fields: [adminId], references: [id], onDelete: Cascade)
+  bank          BankAccounts            @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  transaction   WalletTransactions?     @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user          Profiles?               @relation("UserWithdrawals", fields: [userId], references: [id], onDelete: Cascade)
+  wallet        Wallets                 @relation(fields: [walletId], references: [id], onDelete: Cascade)
+}
+
+model SupportTickets {
+  id             BigInt               @id
+  creatorId      BigInt
+  subject        String
+  description    String
+  status         TicketStatus         @default(open)
+  acceptedBy     BigInt?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  attachments    SupportAttachments[]
+  messages       SupportMessages[]
+  managementUser Profiles?            @relation("managementProfile", fields: [acceptedBy], references: [id], onDelete: Cascade)
+  user           Profiles             @relation("creatorProfile", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([id])
+  @@index([creatorId])
+  @@index([acceptedBy])
+}
+
+model SupportMessages {
+  id          BigInt               @id
+  ticketId    BigInt
+  senderId    BigInt
+  message     String
+  type        MessageType          @default(text)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  attachments SupportAttachments[]
+  ticket      SupportTickets       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender      Profiles             @relation(fields: [senderId], references: [id], onDelete: Cascade, map: "support_message_user")
+
+  @@index([ticketId])
+}
+
+model SupportAttachments {
+  id        BigInt          @id
+  ticketId  BigInt
+  messageId BigInt
+  fileKey   String
+  fileType  String
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  message   SupportMessages @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  ticket    SupportTickets  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([messageId])
+}
+
+model Coupon {
+  id                 BigInt              @id @default(autoincrement())
+  discountType       DiscountType
+  discountValue      Float               @default(0)
+  maxDiscount        Float?              @default(0)
+  minFare            Float?              @default(0)
+  firstRideOnly      Boolean             @default(false)
+  isPublic           Boolean             @default(true)
+  usageLimit         Int?                @default(1)
+  perUserLimit       Int?                @default(1)
+  applicableRides    String?
+  startDate          DateTime
+  expiryDate         DateTime
+  isActive           Boolean             @default(true)
+  totalRedemptions   Int                 @default(0)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  applicableVehicles BigInt[]
+  redemptions        CouponRedemption[]
+  translations       CouponTranslation[]
+
+  @@index([expiryDate])
+}
+
+model CouponTranslation {
+  id           BigInt @id @default(autoincrement())
+  couponId     BigInt
+  languageCode String
+  code         String
+  description  String
+  coupon       Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([languageCode, code])
+  @@unique([couponId, languageCode])
+}
+
+model CouponRedemption {
+  id         BigInt    @id
+  userId     BigInt
+  couponId   BigInt
+  redeemedAt DateTime? @default(now())
+  coupon     Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user       Profiles  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Rides {
+  id            BigInt  @id @default(autoincrement())
+  driverId      BigInt?
+  userId        BigInt?
+  vehicleId     BigInt?
+  vehicleTypeId BigInt
+
+  type            RideType      @default(standard)
+  status          RideStatus    @default(requested)
+  paymentMethod   PaymentMethod @default(cash)
+  paymentMethodId String? // ❌ removed invalid default "null"
+
+  pickup     String
+  pickupLat  String
+  pickupLng  String
+  dropoff    String
+  dropoffLat String
+  dropoffLng String
+  polyline   String? // ❌ better nullable instead of "null" string
+
+  discountCode String?
+
+  // ✅ Vehicle Info (FIXED)
+  licensePlate       String?
+  licensePlateLeft   String?
+  licensePlateMiddle String?
+  licensePlateNumber String?
+  licensePlateRight  String?
+
+  colorId BigInt?
+  modelId BigInt?
+  makeId  BigInt?
+
+  discountType  String?
+  discountValue Decimal? @default(0.0) @db.Decimal(10, 2)
+  maxDiscount   Decimal? @default(0.0) @db.Decimal(10, 2)
+
+  distance Decimal @default(0.0) @db.Decimal(10, 2)
+  duration Int     @default(0)
+
+  seats           Int? @default(0)
+  malePassenger   Int? @default(0)
+  femalePassenger Int? @default(0)
+
+  scheduledAt DateTime?
+  scheduledBy ScheduledBy?
+
+  acceptedAt      DateTime?
+  arrivedAt       DateTime?
+  rideStartedAt   DateTime?
+  rideEndedAt     DateTime?
+  rideCancelledAt DateTime?
+
+  cancelledBy CancelledBy?
+  isGifted    Boolean      @default(false)
+
+  isManual Boolean @default(false)
+  note     String  @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  serviceType String? @default("ride")
+
+  cancellationCharge Decimal @default(0.0) @db.Decimal(10, 2)
+  baseFare           Decimal @default(0.0) @db.Decimal(10, 2)
+  fare               Decimal @default(0.0) @db.Decimal(10, 2)
+
+  isZoneApplied  Boolean  @default(false)
+  zoneId         BigInt?
+  zoneName       String?
+  zoneMultiplier Decimal? @default(1.0) @db.Decimal(5, 2)
+
+  isSurgeApplied  Boolean @default(false)
+  surgeMultiplier Decimal @default(1.0) @db.Decimal(5, 2)
+  surgeReason     String?
+
+  pickupH3 String?
+
+  // ✅ Relations
+  RideChat        RideChat[]
+  ride_passengers RidePassengers?
+  ride_payment    RidePayments?
+  rating          RideRatings?
+  ride_status     RideStatusLogs[]
+
+  zone        Zone?        @relation(fields: [zoneId], references: [id], onUpdate: Cascade)
+  driver      Profiles?    @relation("rideDriver", fields: [driverId], references: [id], onDelete: Cascade)
+  user        Profiles?    @relation("rideUser", fields: [userId], references: [id], onDelete: Cascade)
+  vehicle     Vehicles?    @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicleType VehicleTypes @relation(fields: [vehicleTypeId], references: [id], onDelete: Cascade)
+
+  color   VehicleColors? @relation(fields: [colorId], references: [id])
+  company VehicleBrand?  @relation(fields: [makeId], references: [id])
+  model   VehicleModel?  @relation(fields: [modelId], references: [id])
+
+  WalletTransactions WalletTransactions[]
+
+  // ✅ Indexes
+  @@index([userId])
+  @@index([driverId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([pickupH3])
+}
+
+model RideRatings {
+  id           BigInt    @id @default(autoincrement())
+  rideId       BigInt    @unique
+  userId       BigInt?
+  driverId     BigInt?
+  driverRating Int?
+  userRating   Int?
+  driverReview String?
+  userReview   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  driver       Profiles? @relation("DriverRatings", fields: [driverId], references: [id], onDelete: Cascade)
+  ride         Rides     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user         Profiles? @relation("UserRatings", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RideChat {
+  id        BigInt   @id @default(autoincrement())
+  rideId    BigInt
+  senderId  BigInt
+  message   String?
+  type      String   @default("text")
+  mediaURL  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ride      Rides    @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user      Profiles @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model RidePayments {
+  id     BigInt  @id @default(autoincrement())
+  rideId BigInt  @unique
+  userId BigInt?
+
+  paymentMethod PaymentMethod
+  transactionId String?
+
+  baseFare       Decimal @db.Decimal(10, 2)
+  waitingCharges Decimal @default(0.0) @db.Decimal(10, 2)
+  grossFare      Decimal @default(0.0) @db.Decimal(10, 2)
+
+  discountAmount Decimal? @db.Decimal(10, 2)
+  totalFare      Decimal  @db.Decimal(10, 2)
+  userPaidFare   Decimal? @db.Decimal(10, 2)
+
+  platformCommissionRate Decimal? @default(0) @db.Decimal(5, 2)
+  platformCommission     Decimal? @db.Decimal(10, 2)
+  platformEarnings       Decimal? @db.Decimal(10, 2)
+  driverEarnings         Decimal? @db.Decimal(10, 2)
+
+  taxRate      Decimal? @default(15.0) @db.Decimal(5, 2)
+  taxAmount    Decimal? @default(0.0) @db.Decimal(10, 2)
+  taxInclusive Boolean? @default(true)
+  taxType      String?
+
+  status PaymentStatus @default(pending)
+
+  durationCharges Decimal  @default(0.0) @db.Decimal(10, 2)
+  zoneMultiplier  Decimal? @default(1.0) @db.Decimal(5, 2)
+  zoneAmount      Decimal? @default(0.0) @db.Decimal(10, 2)
+
+  surgeMultiplier Decimal @default(1.0) @db.Decimal(5, 2)
+  surgeCharges    Decimal @default(0.0) @db.Decimal(10, 2)
+
+  commisionFromTopup Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ride Rides     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user Profiles? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RidePassengers {
+  id           BigInt   @id @default(autoincrement())
+  rideId       BigInt   @unique
+  firstName    String
+  lastName     String?
+  email        String?
+  countryCode  String
+  phoneNumber  String
+  documentType String?  @default("null")
+  documentId   String?  @default("null")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  ride         Rides    @relation(fields: [rideId], references: [id], onDelete: Cascade)
+}
+
+model RideStatusLogs {
+  id        BigInt     @id @default(autoincrement())
+  rideId    BigInt
+  status    RideStatus
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  ride      Rides      @relation(fields: [rideId], references: [id], onDelete: Cascade)
+}
+
+model StaticPage {
+  id        BigInt   @id @default(autoincrement())
+  title     String
+  slug      String   @unique
+  content   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Marketing {
+  id                 BigInt                 @id @default(autoincrement())
+  type               MarketingType
+  sendTo             String                 @default("all")
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  MarketingAnalytics MarketingAnalytics[]
+  translations       MarketingTranslation[]
+}
+
+model MarketingTranslation {
+  id           BigInt    @id @default(autoincrement())
+  marketingId  BigInt
+  languageCode String
+  title        String?
+  message      String
+  subject      String?
+  marketing    Marketing @relation(fields: [marketingId], references: [id], onDelete: Cascade)
+
+  @@unique([marketingId, languageCode])
+}
+
+model MarketingAnalytics {
+  id          BigInt    @id @default(autoincrement())
+  marketingId BigInt
+  userId      BigInt
+  isRead      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  marketing   Marketing @relation(fields: [marketingId], references: [id], onDelete: Cascade)
+  user        Profiles  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Commission {
+  id                   BigInt   @id @default(autoincrement())
+  standard             Float?
+  scheduled            Float?
+  sharing              Float?
+  manual               Float?
+  maxSurgeMultiplier   Decimal  @default(2.0) // 👈 HARD CAP
+  normalPeakCommision  Float?   @default(0)
+  specialPeakCommision Float?   @default(0)
+  taxRate              Float?   @default(15.0)
+  taxType              String?  @default("VAT")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  cancellationCharge   Float    @default(6.00)
+}
+
+model DriverSession {
+  id                BigInt   @id @default(autoincrement())
+  driverId          BigInt   @unique
+  status            String   @default("available")
+  currentRideType   String?  @default("")
+  isLocked          Boolean  @default(false)
+  isSharingRideMode Boolean  @default(false)
+  availableSeats    String?
+  vehicleId         BigInt?
+  vehicleTypeId     BigInt?
+  vehicleType       String?
+  vehicleNumber     String?
+  vehicleTypeFor    String?
+  vehicleModel      String?
+  vehicleMake       String?
+  fullName          String?
+  profileImage      String?
+  h3                String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  vehicleColor      String?
+  driver            Profiles @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([driverId])
+  @@index([h3])
+}
+
+model RideDailyEarnings {
+  id                      BigInt   @id @default(autoincrement())
+  summaryDate             DateTime @unique
+  totalRides              Int
+  completedRides          Int      @default(0)
+  cancelledRides          Int      @default(0)
+  failedRides             Int      @default(0)
+  totalGrossFare          Decimal
+  totalFares              Decimal
+  totalPlatformCommission Decimal
+  totalPlatformEarnings   Decimal
+  totalDriverEarnings     Decimal
+  totalDiscounts          Decimal
+  totalTaxAmount          Decimal
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model DriverDailyEarnings {
+  id             BigInt   @id @default(autoincrement())
+  userId         BigInt
+  summaryDate    DateTime
+  totalRides     Int      @default(0)
+  completedRides Int      @default(0)
+  earnings       Float    @default(0)
+  earningDate    DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  driver         Profiles @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, summaryDate])
+}
+
+model Notifications {
+  id               BigInt                    @id @default(autoincrement())
+  service          String?
+  sendTo           notificationFor           @default(admin)
+  isRead           Boolean                   @default(false)
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+  message          String?
+  resturantId      BigInt?
+  notificationType String?
+  title            String?
+  orderId          BigInt?
+  module           String?
+  orderType        String?
+  translations     NotificationTranslation[]
+  resturant        Resturant?                @relation(fields: [resturantId], references: [id])
+}
+
+model NotificationTranslation {
+  id             BigInt        @id @default(autoincrement())
+  notificationId BigInt
+  languageCode   String
+  title          String
+  notification   Notifications @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, languageCode])
+}
+
+model Zone {
+  id                     BigInt             @id
+  name                   String?
+  description            String?
+  city                   String?
+  commission             Float?
+  multiplier             Decimal?           @default(1.0)
+  disableRegularPackages Boolean            @default(false)
+  isVisible              Boolean            @default(true)
+  isActive               Boolean            @default(true)
+  createdAt              DateTime           @default(now())
+  polygonPoints          ZonePolygonPoint[]
+  zoneH3s                ZoneH3[]
+  rides                  Rides[]
+  zoneTranslations       ZoneTranslation[]
+}
+
+model ZoneTranslation {
+  id          BigInt       @id @default(autoincrement())
+  zoneId      BigInt
+  language    LanguageEnum
+  name        String
+  description String?
+  zone        Zone         @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([zoneId, language])
+}
+
+model ZonePolygonPoint {
+  id         BigInt @id @default(autoincrement())
+  zoneId     BigInt
+  lat        Float
+  lng        Float
+  pointOrder Int
+  zone       Zone   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
+  @@index([zoneId, pointOrder])
+}
+
+model ZoneH3 {
+  id     BigInt @id @default(autoincrement())
+  zoneId BigInt
+  h3     String
+  zone   Zone   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([h3])
+  @@index([zoneId])
+}
+
+model SurgeHistory {
+  id         BigInt    @id @default(autoincrement())
+  h3         String
+  multiplier Decimal
+  demand     Int
+  supply     Int
+  reason     String?
+  startedAt  DateTime
+  endedAt    DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([h3])
+  @@index([startedAt])
+}
+
+model OrderOtherPrice {
+  id             BigInt   @id @default(autoincrement())
+  orderId        BigInt   @unique
+  totalAmount    Decimal  @default(0.0) @db.Decimal(10, 2)
+  vatTotal       Decimal  @default(0.0) @db.Decimal(10, 2)
+  discountAmount Decimal? @default(0.0) @db.Decimal(10, 2)
+  delivery       Decimal  @default(0.0) @db.Decimal(10, 2)
+  adminTotal     Decimal? @default(0.0) @db.Decimal(10, 2)
+  deliveryCharge Decimal? @default(0.0) @db.Decimal(10, 2)
+  finalAmount    Decimal? @default(0.0) @db.Decimal(10, 2)
+  couponCode     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Added onDelete: Cascade here
+  order Orders @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderPayment {
+  id                  BigInt  @id @default(autoincrement())
+  orderId             BigInt  @unique
+  restaurantId        BigInt?
+  transactionId       String?
+  refundTransactionId String?
+
+  // Delivery
+  baseDelivery Decimal @default(0.00) @db.Decimal(10, 2)
+  delivery     Decimal @default(0.00) @db.Decimal(10, 2) // Delivery with VAT
+
+  // Items
+  itemsTotalWithVat    Decimal @default(0.00) @db.Decimal(10, 2)
+  itemsTotalWithoutVat Decimal @default(0.00) @db.Decimal(10, 2)
+
+  // Final Amounts
+  finalAmount Decimal @default(0.00) @db.Decimal(10, 2) // Customer pays (with VAT)
+  totalAmount Decimal @default(0.00) @db.Decimal(10, 2)
+  vatTotal    Decimal @default(0.00) @db.Decimal(10, 2)
+
+  // Platform Earnings
+  commissionScale Decimal  @default(0.00) @db.Decimal(10, 2)
+  adminFees       Decimal  @default(0.00) @db.Decimal(10, 2)
+  adminEarning    Decimal? @default(0.00) @db.Decimal(10, 2)
+  captainEarning  Decimal? @default(0.00) @db.Decimal(10, 2)
+
+  // Discounts
+  discountAmount Decimal? @default(0.00) @db.Decimal(10, 2)
+  couponCode     String?
+
+  // Charges
+  deliveryCharge Decimal? @default(0.00) @db.Decimal(10, 2)
+
+  // Payment
+  paymentMethod PaymentMethod?
+  paymentStatus PaymentStatus  @default(pending)
+
+  // Refund
+  refundAmount Decimal?  @default(0.00) @db.Decimal(10, 2)
+  refundedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  order     Orders     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  resturant Resturant? @relation(fields: [restaurantId], references: [id])
+
+  @@map("OrderPayment")
+}
+
+model Orders {
+  id            BigInt          @id @default(autoincrement())
+  userId        BigInt
+  resturantId   BigInt
+  driverId      BigInt?
+  orderStatus   orderStatusEnum @default(pending)
+  paymentMethod PaymentMethod   @default(cash)
+  addressId     BigInt?
+  address       String?
+  latitude      Decimal?
+  longitude     Decimal?
+  distance      Decimal         @default(0.0) @db.Decimal(10, 2)
+  cancelReason  String?
+
+  // --- NEW FIELDS FOR REPAYMENT & REFUNDS ---
+  paidAt      DateTime? // Essential: The exact timestamp payment succeeded
+  tranRef     String? // Stores PayTabs transaction reference for future refunds
+  // ------------------------------------------
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  orderOtherPrice                    OrderOtherPrice?
+  Profiles_Orders_driverIdToProfiles Profiles?             @relation("Orders_driverIdToProfiles", fields: [driverId], references: [id])
+  resturant                          Resturant             @relation(fields: [resturantId], references: [id])
+  Profiles_Orders_userIdToProfiles   Profiles              @relation("Orders_userIdToProfiles", fields: [userId], references: [id])
+  items                              OrdersItem[]
+  RestaurantTranaction               RestaurantTranaction?
+  SavedAddresses                     SavedAddresses?       @relation(fields: [savedAddressesId], references: [id])
+  savedAddressesId                   BigInt?
+  walletTransactions                 WalletTransactions[]
+  OrderPayment                       OrderPayment?
+}
+
+model OrdersItem {
+  id          BigInt         @id @default(autoincrement())
+  orderId     BigInt
+  menuItemId  BigInt
+  quantity    Int            @default(0)
+  unitPrice   Int            @default(0)
+  totalAmount String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  menu        RestaurantMenu @relation(fields: [menuItemId], references: [id])
+
+  // Added onDelete: Cascade here
+  Orders           Orders               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  selectedVariants OrderedItemVariant[]
+}
+
+model OrderedItemVariant {
+  id          BigInt @id @default(autoincrement())
+  orderItemId BigInt
+  variantId   BigInt
+
+  // Relations
+  orderItem   OrdersItem            @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  menuVariant RestaurantMenuVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([orderItemId, variantId])
+  @@map("OrderedItemVariant")
+}
+
+model ResturantCategory {
+  id                      BigInt                         @id @default(autoincrement())
+  resturantcategoryMainId BigInt
+  media                   String?
+  createdAt               DateTime                       @default(now())
+  updatedAt               DateTime                       @updatedAt
+  RestaurantMenu          RestaurantMenu[]
+  ResturantMainCategory   ResturantMainCategory          @relation(fields: [resturantcategoryMainId], references: [id])
+  translations            ResturantCategoryTranslation[]
+}
+
+model RestaurantMenu {
+  id               BigInt                      @id @default(autoincrement())
+  createdAt        DateTime                    @default(now())
+  media            String
+  price            String
+  finalPrice       String?
+  isAvailable      Boolean                     @default(true)
+  type             String?
+  updatedAt        DateTime                    @updatedAt
+  resturantId      BigInt?
+  categoryId       BigInt?
+  subCategoryId    BigInt?
+  isMenuCustomized Boolean?                    @default(false)
+  items            OrdersItem[]
+  category         ResturantMainCategory?      @relation(fields: [categoryId], references: [id])
+  resturant        Resturant?                  @relation(fields: [resturantId], references: [id])
+  subCategory      ResturantCategory?          @relation(fields: [subCategoryId], references: [id])
+  translations     RestaurantMenuTranslation[]
+  ResturantReview  ResturantReview[]
+  cupons           cupons[]
+  menuAttributes   RestaurantMenuAttribute[]
+}
+
+model RestaurantMenuAttribute {
+  id          BigInt   @id @default(autoincrement())
+  menuId      BigInt
+  attributeId BigInt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  menu      RestaurantMenu          @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  attribute Attribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variants  RestaurantMenuVariant[]
+
+  @@index([menuId])
+}
+
+model RestaurantMenuVariant {
+  id         BigInt @id @default(autoincrement())
+  menuAttrId BigInt
+
+  // 🔄 Updated Fields
+  nameEn String // e.g., "Pasta"
+  nameAr String // e.g., "باستا"
+
+  price      Decimal  @db.Decimal(10, 2)
+  finalPrice Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  OrderedItemVariant OrderedItemVariant[]
+  menuAttribute      RestaurantMenuAttribute @relation(fields: [menuAttrId], references: [id], onDelete: Cascade)
+
+  @@index([menuAttrId])
+}
+
+model RestaurantMenuTranslation {
+  id               BigInt          @id @default(autoincrement())
+  restaurantMenuId BigInt?
+  languageCode     String
+  name             String
+  description      String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  RestaurantMenu   RestaurantMenu? @relation(fields: [restaurantMenuId], references: [id])
+}
+
+model ResturandCategoryMainTranslation {
+  id                      BigInt                @id @default(autoincrement())
+  resturantcategoryMainId BigInt
+  languageCode            String
+  name                    String
+  description             String?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  ResturantMainCategory   ResturantMainCategory @relation(fields: [resturantcategoryMainId], references: [id])
+
+  @@unique([resturantcategoryMainId, languageCode])
+}
+
+model Resturant {
+  id                        BigInt                      @id @default(autoincrement())
+  authId                    BigInt                      @unique
+  name                      String
+  location                  String
+  isApproved                Boolean                     @default(false)
+  lat                       String
+  long                      String
+  availableTimeStart        String?
+  availableTimeEnd          String?
+  cuisine                   String?
+  isAvailable               Boolean                     @default(true)
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime                    @updatedAt
+  Orders                    Orders[]
+  RestaurantMenu            RestaurantMenu[]
+  auth                      Auth                        @relation(fields: [authId], references: [id])
+  files                     ResturantFiles[]
+  ResturantWallet           ResturantWallet?
+  restaurantbankDetails     restaurantbankDetails?
+  ResturantReview           ResturantReview[]
+  restaurantWithdrawRequest restaurantWithdrawRequest[]
+  RestaurantTranaction      RestaurantTranaction[]
+  cupons                    cupons[]
+  workingHours              RestaurantWorkingHours[]
+  holidays                  RestaurantHolidays[]
+  Notifications             Notifications[]
+  OfferBanner               OfferBanner[]
+  OrderPayment              OrderPayment[]
+}
+
+model OfferBanner {
+  id           BigInt   @id @default(autoincrement())
+  title        String
+  imageUrl     String   @map("image_url")
+  discountCode String?  @map("discount_code")
+  startDate    DateTime @map("start_date")
+  endDate      DateTime @map("end_date")
+  isActive     Boolean  @default(true) @map("is_active")
+
+  // Storing multiple targets cleanly as JSON arrays (e.g., ["Delhi", "Mumbai"])
+  targetCities   Json @map("target_cities")
+  targetSegments Json @map("target_segments")
+
+  // Relationship back to your existing Resturant model using BigInt
+  restaurantId BigInt    @map("restaurant_id")
+  restaurant   Resturant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Optimized index for fast home page API queries checking active dates
+  @@index([isActive, startDate, endDate])
+  @@map("offer_banners")
+}
+
+model restaurantbankDetails {
+  id                BigInt                      @id @default(autoincrement())
+  resturantId       BigInt                      @unique
+  bankname          String
+  accountHolderName String
+  accountNumber     String
+  code              String
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  restaurant        Resturant                   @relation(fields: [resturantId], references: [id])
+  withdrawRequests  restaurantWithdrawRequest[]
+}
+
+model ResturantWallet {
+  id          BigInt @id @default(autoincrement())
+  resturantId BigInt @unique
+
+  balance        Decimal @default(0.00) @db.Decimal(12, 2)
+  totalEarning   Decimal @default(0.00) @db.Decimal(12, 2)
+  commissionPaid Decimal @default(0.00) @db.Decimal(12, 2)
+  withdrawAmount Decimal @default(0.00) @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resturant Resturant @relation(fields: [resturantId], references: [id])
+}
+
+model restaurantWithdrawRequest {
+  id                          BigInt                @id @default(autoincrement())
+  resturantId                 BigInt
+  witdrawAmount               String
+  bankAccountId               BigInt
+  resturantWithdrawStatusEnum String                @default("pending")
+  createdAt                   DateTime              @default(now())
+  updatedAt                   DateTime              @updatedAt
+  resturant                   Resturant             @relation(fields: [resturantId], references: [id])
+  account                     restaurantbankDetails @relation(fields: [bankAccountId], references: [id])
+}
+
+model resturantpromotions {
+  id          BigInt   @id @default(autoincrement())
+  title       String
+  description String
+  type        String   @default("all")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RestaurantTranaction {
+  id                             BigInt    @id @default(autoincrement())
+  resturantId                    BigInt
+  orderId                        BigInt    @unique
+  userId                         BigInt
+  totalAmount                    String
+  commisionPaid                  String
+  amountRecieved                 String
+  availableWithdrawPrice         String
+  resturantTransactionStatusEnum String    @default("completed")
+  createdAt                      DateTime  @default(now())
+  updatedAt                      DateTime  @updatedAt
+  resturant                      Resturant @relation(fields: [resturantId], references: [id])
+  order                          Orders    @relation(fields: [orderId], references: [id])
+  user                           Profiles  @relation(fields: [userId], references: [id])
+}
+
+model ResturantReview {
+  id                BigInt         @id @default(autoincrement())
+  resturantId       BigInt
+  resturantmenuItem BigInt
+  userId            BigInt
+  rating            Int
+  comment           String         @default("")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  resturant         Resturant      @relation(fields: [resturantId], references: [id])
+  menuItem          RestaurantMenu @relation(fields: [resturantmenuItem], references: [id])
+  user              Profiles       @relation(fields: [userId], references: [id])
+}
+
+model RestaurantWorkingHours {
+  id          BigInt    @id @default(autoincrement())
+  resturantId BigInt
+  day         String
+  isOpen      Boolean   @default(true)
+  openTime    String?
+  closeTime   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  resturant   Resturant @relation(fields: [resturantId], references: [id], onDelete: Cascade)
+
+  @@index([resturantId])
+}
+
+model RestaurantHolidays {
+  id          BigInt    @id @default(autoincrement())
+  resturantId BigInt
+  holidayDate String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  resturant   Resturant @relation(fields: [resturantId], references: [id], onDelete: Cascade)
+
+  @@index([resturantId])
+}
+
+model RestaurantVehicles {
+  id            BigInt   @id @default(autoincrement())
+  status        String   @default("active")
+  type          String
+  color         String
+  name          String
+  vehicleNumber String
+  model         String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ResturantCalculationsData {
+  id                              BigInt   @id @default(autoincrement())
+  driverCharge                    String?
+  vatPercentage                   String?
+  deliveryFeesBelow40             String?
+  deliveryFees40to59              String?
+  deliveryFeesAbove60             String?
+  adminFixedFeesPerOrder          String?
+  adminCommisionOnValuelessThen40 String?
+  adminCommisionOnValue40to59     String?
+  adminCommisionOnValueAbove60    String?
+  createdAt                       DateTime @default(now())
+  updatedAt                       DateTime @updatedAt
+}
+
+model ResturantMainCategory {
+  id                BigInt                             @id @default(autoincrement())
+  image             String?
+  createdAt         DateTime                           @default(now())
+  updatedAt         DateTime                           @updatedAt
+  RestaurantMenu    RestaurantMenu[]
+  translations      ResturandCategoryMainTranslation[]
+  ResturantCategory ResturantCategory[]
+}
+
+model ResturantCategoryTranslation {
+  id                  BigInt   @id @default(autoincrement())
+  resturantcategoryId BigInt
+  languageCode        String
+  name                String
+  description         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  resturantId         BigInt?
+
+  ResturantCategory ResturantCategory @relation(fields: [resturantcategoryId], references: [id])
+
+  @@unique([resturantcategoryId, languageCode])
+}
+
+model ResturantFiles {
+  id          BigInt     @id @default(autoincrement())
+  resturantId BigInt?
+  media       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  Resturant   Resturant? @relation(fields: [resturantId], references: [id])
+}
+
+model resturantData {
+  id             Int              @id @default(autoincrement())
+  authId         BigInt           @unique
+  name           String?
+  location       String?
+  lat            String?
+  long           String?
+  createdAt      DateTime         @default(now())
+  deletedAt      DateTime?
+  isDeleted      Boolean          @default(false)
+  updatedAt      DateTime
+  Auth           Auth             @relation(fields: [authId], references: [id], onDelete: Cascade)
+  resturantMedia resturantMedia[]
+}
+
+model resturantMedia {
+  id            Int           @id @default(autoincrement())
+  resturantId   Int
+  media         String?
+  mediaType     String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime
+  deletedAt     DateTime?
+  isDeleted     Boolean       @default(false)
+  resturantData resturantData @relation(fields: [resturantId], references: [id], onDelete: Cascade)
+}
+
+model subscriptionPlans {
+  id                           BigInt                        @id @default(autoincrement())
+  name                         String?
+  description                  String?
+  durationType                 DurationType                  @default(months)
+  duration                     Int                           @default(0)
+  price                        Decimal                       @default(0.0) @db.Decimal(20, 2)
+  isActive                     Boolean                       @default(true)
+  isPublic                     Boolean                       @default(true)
+  createdAt                    DateTime                      @default(now())
+  updatedAt                    DateTime                      @updatedAt
+  UserSubscription             userSubscription[]
+  subscriptionPlanTranslations SubscriptionPlanTranslation[]
+}
+
+model SubscriptionPlanTranslation {
+  id          BigInt            @id @default(autoincrement())
+  planId      BigInt
+  language    LanguageEnum
+  name        String
+  description String?
+  plan        subscriptionPlans @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, language])
+}
+
+model topUpPlans {
+  id                    BigInt                 @id @default(autoincrement())
+  name                  String?
+  description           String?
+  durationType          DurationType           @default(days)
+  duration              Int                    @default(0)
+  price                 Decimal                @default(0.0) @db.Decimal(20, 2)
+  rideCount             Int                    @default(0)
+  isActive              Boolean                @default(true)
+  isPublic              Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  type                  TopUpType              @default(normal)
+  UserTopUp             userTopUp[]
+  topUpPlanTranslations TopUpPlanTranslation[]
+}
+
+model CaptainGiftPackage {
+  id             BigInt    @id @default(autoincrement())
+  captainId      BigInt
+  captain        Profiles  @relation(fields: [captainId], references: [id])
+  code           String?   @unique
+  totalRides     Int
+  remainingRides Int
+  planType       String?
+  note           String?
+  isActive       Boolean   @default(true)
+  createdBy      BigInt?
+  startDate      DateTime?
+  expiryDate     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model TopUpPlanTranslation {
+  id          BigInt       @id @default(autoincrement())
+  topUpPlanId BigInt
+  language    LanguageEnum
+  name        String
+  description String?
+
+  topUpPlan topUpPlans @relation(fields: [topUpPlanId], references: [id], onDelete: Cascade)
+
+  @@unique([topUpPlanId, language])
+}
+
+model userSubscription {
+  id             BigInt            @id @default(autoincrement())
+  userId         BigInt
+  planId         BigInt
+  planName       String?
+  planPrice      Decimal           @db.Decimal(20, 2)
+  durationType   DurationType      @default(months)
+  duration       Int               @default(0)
+  planStatus     String            @default("active")
+  startDate      DateTime          @default(now())
+  endDate        DateTime?
+  paymentMethod  String?
+  paymentGateway String?
+  txnId          String?
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  subscription   subscriptionPlans @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user           Profiles          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model userTopUp {
+  id             BigInt       @id @default(autoincrement())
+  userId         BigInt
+  planId         BigInt
+  planName       String?
+  planPrice      Decimal      @db.Decimal(20, 2)
+  durationType   DurationType @default(days)
+  duration       Int          @default(0)
+  rideCount      Int          @default(0)
+  usedRideCount  Int          @default(0)
+  planStatus     String       @default("active")
+  startDate      DateTime     @default(now())
+  endDate        DateTime?
+  paymentMethod  String?
+  paymentGateway String?
+  txnId          String?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  planType       TopUpType    @default(normal)
+  topUpPlan      topUpPlans   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user           Profiles     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PaymentCardDetails {
+  id             BigInt   @id @default(autoincrement())
+  transactionRef String   @unique @db.VarChar(50)
+  name           String
+  email          String
+  phone          String
+  addressLine    String
+  country        String
+  city           String
+  state          String
+  zipCode        String
+  cardBrand      String
+  expiryMonth    Int      @default(0)
+  expiryYear     Int      @default(0)
+  cardLastDigit  String
+  paymentToken   String?  @unique @db.VarChar(50)
+  userId         BigInt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           Profiles @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ElmRegion {
+  id        String    @id // This will store ELM's encrypted/string ID (e.g., "NV25GlPuOnQ=")
+  nameEn    String
+  nameAr    String
+  cities    ElmCity[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ElmCity {
+  id        String    @id // ELM's city ID
+  nameEn    String
+  nameAr    String
+  regionId  String
+  region    ElmRegion @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ElmCarType {
+  id        String   @id // ELM's car type ID (e.g., "oIcaYzeDfQQ=")
+  nameEn    String
+  nameAr    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ElmIdentityType {
+  id        String   @id // ELM's identity type ID
+  nameEn    String
+  nameAr    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+view UserInfo {
+  id                    BigInt
+  auth_id               BigInt
+  email                 String?
+  phoneNumber           String
+  countryCode           String
+  password              String?
+  isEmailVerified       Boolean?
+  isPhoneVerified       Boolean?
+  isBlocked             Boolean?
+  isDeleted             Boolean?
+  deletedAt             DateTime?
+  roleId                BigInt?
+  isSuspended           Boolean?
+  isWalletBalanceLow    Boolean?
+  role_name             String?
+  firstName             String?
+  lastName              String?
+  profileImg            String?
+  rating                Decimal?
+  language              LanguageEnum?
+  fcm_token             String?
+  isSubscribed          Boolean?
+  isPackagePurchased    Boolean?
+  totalCompletedRides   BigInt?
+  isOnline              Boolean?
+  isBusy                Boolean?
+  dateOfBirth_gregorian String?
+  dateOfBirth_hijri     String?
+  isSaudiNational       Boolean
+  nationalId            String?
+  isVehicleUploaded     Boolean       @default(false)
+  isDocumentUploaded    Boolean       @default(false)
+  isBankUploaded        Boolean       @default(false)
+  rejectionNote         String?
+  rejectionParts        String[]      @default([])
+
+  @@unique([countryCode, phoneNumber])
+  @@map("UserInfo")
+}
+
+view VehicleInfo {
+  vehicle_id             BigInt
+  driverId               BigInt
+  vehicleTypeId          BigInt
+  make                   String
+  model                  String?
+  year                   Int?
+  licensePlate           String
+  drivingLicense         String
+  color                  String?
+  maxRiders              Int
+  isApproved             Boolean
+  approvalStatus         ApprovalStatus
+  vehicle_createdat      DateTime?
+  vehicle_updatedat      DateTime?
+  vehicle_type_name      String
+  vehicle_for            String
+  maxPassengers          Int
+  vehicle_type_active    Boolean
+  vehicle_type_createdat DateTime?
+  vehicle_type_updatedat DateTime?
+  category_name          String
+  category_description   String?
+  category_id            BigInt
+  pricing_id             BigInt?
+  baseFare               Decimal?
+  perUnitDistance        Decimal?
+  distanceUnit           DistanceUnit?
+  perUnitTime            Decimal?
+  timeUnit               TimeUnit?
+  surgeMultiplier        Decimal?
+  waitingCharge          Decimal?
+  waitingUnit            String?
+  currency               String?
+  pricing_createdat      DateTime?
+  pricing_updatedat      DateTime?
+  language_code          String?
+
+  @@map("VehicleInfo")
+}
+
+// view ride_payment_commission_summary {
+//   date                      DateTime? @db.Date
+//   commisionFromTopup        Boolean?
+//   total_rides               BigInt?
+//   total_driver_earnings     Decimal?  @db.Decimal
+//   total_platform_commission Decimal?  @db.Decimal
+//   total_fare                Decimal?  @db.Decimal
+// }
+
+view ride_payment_commission_summary {
+  date                      DateTime? @db.Date
+  commisionFromTopup        Boolean?
+  total_rides               BigInt?
+  total_driver_earnings     Decimal?  @db.Decimal(18, 2)
+  total_platform_commission Decimal?  @db.Decimal(18, 2)
+  total_fare                Decimal?  @db.Decimal(18, 2)
+}
+
+enum WaslStatus {
+  pending
+  approved
+  rejected
+}
+
+enum PlanType {
+  subscription
+  package
+}
+
+enum DurationType {
+  months
+  days
+}
+
+enum TopUpType {
+  normal
+  special
+}
+
+// enum AddressType {
+//   home
+//   work
+//   gym
+//   other
+// }
+
+enum HttpMethod {
+  get
+  post
+  put
+  delete
+  patch
+}
+
+enum DistanceUnit {
+  km
+  mile
+}
+
+enum TimeUnit {
+  sec
+  min
+  hour
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+enum DocumentType {
+  national_id
+  license
+  insurance
+  registration
+  permit
+  vehicle_fitness
+  other
+  exterior_front
+  exterior_back
+}
+
+enum DocumentTarget {
+  driver
+  vehicle
+}
+
+enum RideType {
+  standard
+  scheduled
+  shared
+  manual
+}
+
+enum RideStatus {
+  requested
+  accepted
+  scheduled
+  arriving
+  arrived
+  started
+  ended
+  completed
+  cancelled
+  no_show
+  not_found
+  retry
+  expired
+}
+
+enum CancelledBy {
+  user
+  driver
+  admin
+  system
+}
+
+enum ScheduledBy {
+  user
+  driver
+  null
+}
+
+enum PaymentMethod {
+  cash
+  card
+  wallet
+  stc_pay
+  apple_pay
+  paytab
+  google_pay
+}
+
+enum PaymentGateway {
+  droob
+  pay_tab
+  moyasar
+}
+
+enum PaymentStatus {
+  initiated
+  pending
+  paid
+  failed
+  refunded
+  disputed
+  cancelled
+}
+
+enum TransactionType {
+  credit
+  debit
+}
+
+enum TransactionSource {
+  ride
+  ride_earning
+  admin_commission
+  penalty
+  ride_refund
+  wallet_topup
+  admin_bonus
+  wallet_withdraw
+  referral_bonus
+  surge_pricing
+  promotional_discount
+  adjustment
+  plan_purchase
+  ride_cancellation_penalty
+
+  //food
+  order_payment
+  order_earning
+  order_refund
+}
+
+enum TransactionStatus {
+  pending
+  processing
+  completed
+  failed
+  canceled
+
+  paid
+}
+
+enum walletTransactionStatus {
+  pending
+  approved
+  rejected
+  canceled
+}
+
+enum DiscountType {
+  percentage
+  flat
+  free_ride
+}
+
+enum TicketStatus {
+  open
+  in_progress
+  closed
+}
+
+enum MessageType {
+  text
+  media
+}
+
+enum MarketingType {
+  email
+  notification
+  sms
+  push_notification
+}
+
+enum notificationFor {
+  user
+  driver
+  admin
+  restaurant
+}
+
+enum LanguageEnum {
+  en
+  ar
+}
+
+enum RestaurantCategoryEnum {
+  veg
+  nonVeg
+}
+
+enum orderStatusEnum {
+  cart
+  pending
+  confirmed
+  accepted
+  arriving
+  preparing
+  ready
+  assignedToDriver
+  driverAccepted
+  started
+  ended
+  picked_up
+  delivered
+  completed
+  canceled
+
+  arrivedToResturent
+  arrivingToCustomer
+  arrivedToCustomer
+  OrderPickup
+}
+
+enum VehicleAction {
+  vehicle_submitted
+  vehicle_resubmitted
+  wasl_requested
+  wasl_failed
+  wasl_valid
+  wasl_invalid
+  admin_approved
+  admin_rejected
+  driver_updated_profile
+  driver_updated_vehicle
+  driver_uploaded_documents
+}
+
+enum ActionActor {
+  driver
+  admin
+  system
+}
